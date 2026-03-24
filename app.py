@@ -49,6 +49,13 @@ def handle_gitlab():
                             ],
                             [
                                 {"tag": "a", "text": "🚀 查看 Merge Request 详情", "href": attr.get('url')}
+                            ],
+                            [
+                                {"tag": "text", "text": "🔔 提醒谁: "},
+                                # 如果要 @ 所有人，user_id 填 "all"
+                                {"tag": "at", "user_id": "3447c4e2", "user_name": "胡欢"},
+                                # 如果要 @ 特定人，填入对方的 open_id (例如 ou_xxx)
+                                # {"tag": "at", "user_id": "ou_123456", "user_name": "张三"}
                             ]
                         ]
                     }
