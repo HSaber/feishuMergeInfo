@@ -1,9 +1,10 @@
+# -*- coding: utf-8 -*-
 from flask import Flask, request, jsonify
 import requests
 
 app = Flask(__name__)
 
-# 【关键配置】填入你飞书机器人的 Webhook 地址
+# 替换为你飞书机器人的 Webhook 地址
 FEISHU_URL = "https://open.feishu.cn/open-apis/bot/v2/hook/1c4ef1d6-8422-435d-848b-6d0b6b9480d2"
 
 
@@ -12,41 +13,46 @@ def handle_gitlab():
     data = request.json
     event_type = data.get("object_kind")
 
-    # 初始化消息内容
-    msg_text = ""
-
-    # 1. 处理 Merge Request 事件
     if event_type == "merge_request":
-        obj = data.get("object_attributes", {})
-        msg_text = (
-            f"💠 **新合并请求**\n"
-            f"项目: {data['project']['name']}\n"
-            f"标题: {obj.get('title')}\n"
-            f"作者: {data['user']['name']}\n"
-            f"链接: [点击查看]({obj.get('url')})"
-        )
+        # 提取关键信息
+        attr = data.get("object_attributes", {})
+        proj = data.get("project", {})
+        user = data.get("user", {}).get("name")
 
-    # 2. 处理 Pipeline 事件 (针对你看到的 Pending/Stuck)
-    elif event_type == "pipeline":
-        obj = data.get("object_attributes", {})
-        status = obj.get("status")
-        # 只有在失败、卡住或成功时通知，避免 Pending 刷屏
-        if status in ["failed", "success", "stuck"]:
-            msg_text = (
-                f"🚀 **Pipeline 状态更新**\n"
-                f"项目: {data['project']['name']}\n"
-                f"分支: {obj.get('ref')}\n"
-                f"状态: **{status.upper()}**\n"
-                f"详情: [查看流水线]({data['project']['web_url']}/-/pipelines/{obj.get('id')})"
-            )
-
-    # 发送给飞书 (必须包含 msg_type)
-    if msg_text:
+        # 构造飞书富文本内容
         payload = {
-            "msg_type": "markdown",
+            "msg_type": "post",
             "content": {
-                "child_config": {},
-                "text": msg_text
+                "post": {
+                    "zh_cn": {
+                        "title": f"GitLab MR 通知: {proj.get('name')}",
+                        "content": [
+                            [
+                                {"tag": "text", "text": "📌 标题: "},
+                                {"tag": "text", "text": attr.get('title')}
+                            ],
+                            [
+                                {"tag": "text", "text": "👤 操作者: "},
+                                {"tag": "text", "text": user}
+                            ],
+                            [
+                                {"tag": "text", "text": "🌿 分支: "},
+                                {"tag": "text", "text": f"{attr.get('source_branch')} -> {attr.get('target_branch')}"}
+                            ],
+                            [
+                                {"tag": "text", "text": "📊 状态: "},
+                                {"tag": "text", "text": f"[{attr.get('state').upper()}]"}
+                            ],
+                            [
+                                {"tag": "text", "text": "📝 描述: "},
+                                {"tag": "text", "text": attr.get('description', '无')}
+                            ],
+                            [
+                                {"tag": "a", "text": "🚀 查看 Merge Request 详情", "href": attr.get('url')}
+                            ]
+                        ]
+                    }
+                }
             }
         }
         requests.post(FEISHU_URL, json=payload)
@@ -55,5 +61,5 @@ def handle_gitlab():
 
 
 if __name__ == '__main__':
-    # 允许公网访问，端口 5000
+    # 确保在服务器上运行时，host设置为 0.0.0.0
     app.run(host='0.0.0.0', port=5000)
